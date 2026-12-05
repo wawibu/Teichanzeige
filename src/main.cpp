@@ -40,7 +40,7 @@ constexpr uint32_t MQTT_TIMEOUT_MS = 5000;
 constexpr uint32_t MQTT_RECEIVE_BUDGET_MS = MQTT_TIMEOUT_MS - 1000;
 constexpr uint64_t US_PER_SECOND = 1000000ULL;
 
-constexpr char TOPIC_CURRENT[] = "teich/temperatur/aktuell";
+constexpr char TOPIC_CURRENT[] = "esphome/esp32-teich-temp/sensor/temperature/state";
 constexpr char TOPIC_MIN_24H[] = "teich/temperatur/min24h";
 constexpr char TOPIC_MAX_24H[] = "teich/temperatur/max24h";
 
@@ -71,6 +71,8 @@ struct TemperatureData {
 
 TemperatureData temperatures;
 
+// Prüft einen MQTT-Payload auf eine gültige endliche Zahl.
+// Aufruf: durch handleMqttMessage; Rückgabe: true bei gültigem Zahlenwert.
 bool parseTemperature(const uint8_t* payload, unsigned int length, float& value) {
   if (length == 0 || length >= 32) {
     return false;
@@ -96,6 +98,8 @@ bool parseTemperature(const uint8_t* payload, unsigned int length, float& value)
   return true;
 }
 
+// Übernimmt einen empfangenen Retained-Wert in den passenden Temperaturplatz.
+// Aufruf: als PubSubClient-Callback; Rückgabe: keine.
 void handleMqttMessage(char* topic, uint8_t* payload, unsigned int length) {
   float value = 0.0f;
   if (!parseTemperature(payload, length, value)) {
@@ -114,10 +118,14 @@ void handleMqttMessage(char* topic, uint8_t* payload, unsigned int length) {
   }
 }
 
+// Prüft, ob ein Konfigurationswert gesetzt und kein Vorlagenwert ist.
+// Aufruf: vor WLAN- oder MQTT-Verbindungen; Rückgabe: true bei nutzbarem Wert.
 bool isConfigured(const char* value) {
   return value[0] != '\0' && strncmp(value, "YOUR_", 5) != 0;
 }
 
+// Verbindet WLAN mit optionaler statischer IP innerhalb des WLAN-Timeouts.
+// Aufruf: einmal in setup; Rückgabe: true bei erfolgreicher Verbindung.
 bool connectWifi(char* status, size_t statusSize) {
   if (!isConfigured(secrets::wifiSsid)) {
     snprintf(status, statusSize, "WLAN nicht konfiguriert");
@@ -159,6 +167,8 @@ bool connectWifi(char* status, size_t statusSize) {
   return true;
 }
 
+// Synchronisiert die Ortszeit per NTP mit der konfigurierten Zeitzone.
+// Aufruf: nach erfolgreicher WLAN-Verbindung; Rückgabe: true bei gültiger Zeit.
 bool synchronizeTime(struct tm& localTime) {
   configTzTime(TIME_ZONE, NTP_SERVER);
   const uint32_t startedAt = millis();
@@ -170,11 +180,16 @@ bool synchronizeTime(struct tm& localTime) {
   return false;
 }
 
-bool receiveMqttTemperatures(bool& connected) {
+// Abonniert die drei Temperatur-Topics und wartet begrenzt auf ihre Werte.
+// Aufruf: tagsüber nach WLAN-Verbindung; Rückgabe: true, wenn alle Abos klappen.
+// Die Ausgaben zeigen getrennt, ob Brokerdaten konfiguriert und verbunden sind.
+bool receiveMqttTemperatures(bool& configured, bool& connected) {
+  configured = false;
   connected = false;
   if (!isConfigured(secrets::mqttBroker) || secrets::mqttPort == 0) {
     return false;
   }
+  configured = true;
 
   temperatures = TemperatureData{};
   mqttClient.setServer(secrets::mqttBroker, secrets::mqttPort);
@@ -221,6 +236,8 @@ bool receiveMqttTemperatures(bool& connected) {
   return subscribed;
 }
 
+// Misst den Akku mehrfach und rechnet die Spannung des Teilers in Prozent um.
+// Aufruf: vor dem Display-Refresh; Rückgabe: Akkustand zwischen 0 und 100.
 int readBatteryPercent() {
   analogReadResolution(12);
   analogSetPinAttenuation(BATTERY_ADC_PIN, ADC_11db);
@@ -239,11 +256,15 @@ int readBatteryPercent() {
   return constrain(percent, 0, 100);
 }
 
+// Zeichnet einen UTF-8-Text horizontal um die angegebene Mitte.
+// Aufruf: beim Aufbau des Displays; Rückgabe: keine.
 void drawCentered(const char* text, int16_t centerX, int16_t baseline) {
   const int16_t width = u8g2Fonts.getUTF8Width(text);
   u8g2Fonts.drawUTF8(centerX - width / 2, baseline, text);
 }
 
+// Zeichnet die aktuelle Temperatur groß oder bei fehlenden Daten einen Hinweis.
+// Aufruf: aus drawDisplay für jeden Display-Seiten-Durchlauf; Rückgabe: keine.
 void drawTemperature(const TemperatureData& data) {
   if (!data.hasCurrent) {
     u8g2Fonts.setFont(u8g2_font_helvB24_tf);
@@ -269,6 +290,8 @@ void drawTemperature(const TemperatureData& data) {
   u8g2Fonts.drawUTF8(unitX + 11, 99, "C");
 }
 
+// Rendert Status, Temperaturwerte, Akkustand und Zeit als vollständigen Refresh.
+// Aufruf: tagsüber nach Netzwerkabfragen; Rückgabe: keine.
 void drawDisplay(const char* status, const struct tm* localTime, int batteryPercent) {
   char minimumText[24];
   char maximumText[24];
@@ -324,6 +347,8 @@ void drawDisplay(const char* status, const struct tm* localTime, int batteryPerc
   display.hibernate();
 }
 
+// Berechnet vom aktuellen Ortszeitpunkt die verbleibenden Sekunden bis 08:00.
+// Aufruf: nachts nach NTP-Abgleich; Rückgabe: Schlafdauer in Sekunden.
 uint64_t secondsUntilNextEight() {
   const time_t now = time(nullptr);
   struct tm nextEight;
@@ -344,6 +369,8 @@ uint64_t secondsUntilNextEight() {
   return static_cast<uint64_t>(target - now);
 }
 
+// Berechnet die Sekunden bis zum nächsten halbstündigen Weckzeitpunkt.
+// Aufruf: tagsüber nach Display-Refresh; Rückgabe: Schlafdauer in Sekunden.
 uint64_t secondsUntilNextHalfHour() {
   const time_t now = time(nullptr);
   struct tm nextWake;
@@ -364,6 +391,8 @@ uint64_t secondsUntilNextHalfHour() {
   return static_cast<uint64_t>(target - now);
 }
 
+// Trennt Funkverbindungen, schaltet GPIO 7 LOW und startet den Timer-Deep-Sleep.
+// Aufruf: am Ende eines Nacht- oder Tageslaufs; Rückgabe: keine (schläft dauerhaft).
 void enterDeepSleep(uint64_t seconds) {
   const uint32_t startedAt = millis();
   mqttClient.disconnect();
@@ -387,6 +416,8 @@ void enterDeepSleep(uint64_t seconds) {
 
 }  // namespace
 
+// Initialisiert Hardware, führt Netzwerk-/Displayablauf aus und schläft danach.
+// Aufruf: automatisch einmalig durch Arduino nach dem Start; Rückgabe: keine.
 void setup() {
   gpio_deep_sleep_hold_dis();
   gpio_hold_dis(static_cast<gpio_num_t>(EPD_POWER_PIN));
@@ -412,11 +443,15 @@ void setup() {
   }
 
   if (wifiConnected) {
+    bool mqttConfigured = false;
     bool mqttConnected = false;
-    const bool subscribed = receiveMqttTemperatures(mqttConnected);
+    const bool subscribed =
+        receiveMqttTemperatures(mqttConfigured, mqttConnected);
     const bool allReceived = temperatures.hasCurrent && temperatures.hasMinimum &&
                              temperatures.hasMaximum;
-    if (!mqttConnected) {
+    if (!mqttConfigured) {
+      snprintf(status, sizeof(status), "MQTT nicht konfiguriert");
+    } else if (!mqttConnected) {
       snprintf(status, sizeof(status), "MQTT nicht erreichbar");
     } else if (!subscribed || !allReceived) {
       snprintf(status, sizeof(status), "MQTT-Werte unvollstaendig");
@@ -436,4 +471,6 @@ void setup() {
   enterDeepSleep(sleepSeconds);
 }
 
+// Arduino-Hauptschleife; nach setup wird sie durch den Deep-Sleep nicht benötigt.
+// Aufruf: wiederholt durch Arduino; Rückgabe: keine.
 void loop() {}
