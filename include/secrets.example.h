@@ -16,5 +16,7 @@ constexpr char mqttBroker[] = "192.168.1.10";
 constexpr unsigned int mqttPort = 1883;
 constexpr char mqttUsername[] = "";
 constexpr char mqttPassword[] = "";
+constexpr char otaPassword[] = "";
+constexpr char recoveryApPassword[] = "";
 
 }  // namespace secrets
