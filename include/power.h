@@ -24,9 +24,9 @@ esp_sleep_source_t wakeSource();
 // Rueckgabe: Sekunden bis zum naechsten 30-Minuten-Zeitpunkt.
 uint64_t secondsUntilNextHalfHour();
 
-// Berechnet die Schlafdauer bis 07:00 Uhr.
-// Aufruf: nachts nach Ermittleung der Ortszeit.
-// Rueckgabe: Sekunden bis 07:00 Uhr.
-uint64_t secondsUntilSeven();
+// Berechnet die Schlafdauer bis zur konfigurierten Startzeit (08:00 Uhr).
+// Aufruf: außerhalb des aktiven Zeitfensters nach Ermittlung der Ortszeit.
+// Rueckgabe: Sekunden bis 08:00 Uhr.
+uint64_t secondsUntilEight();
 
 }  // namespace power

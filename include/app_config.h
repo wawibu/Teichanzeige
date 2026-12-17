@@ -16,8 +16,8 @@ constexpr uint8_t MENU_WAKE_PIN = 2;
 
 constexpr uint16_t DISPLAY_WIDTH = 400;
 constexpr uint16_t DISPLAY_HEIGHT = 300;
-constexpr uint16_t TEMPERATURE_WIDTH = 300;
-constexpr uint16_t INFO_WIDTH = 100;
+constexpr uint8_t ACTIVE_START_HOUR = 8;
+constexpr uint8_t ACTIVE_END_HOUR = 20;
 
 constexpr uint32_t WIFI_TIMEOUT_MS = 10000;
 constexpr uint32_t MQTT_TIMEOUT_MS = 5000;

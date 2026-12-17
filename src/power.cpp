@@ -50,18 +50,18 @@ uint64_t secondsUntilNextHalfHour() {
   return target > now ? static_cast<uint64_t>(target - now) : 30 * 60;
 }
 
-uint64_t secondsUntilSeven() {
+uint64_t secondsUntilEight() {
   const time_t now = time(nullptr);
-  struct tm nextSeven;
-  localtime_r(&now, &nextSeven);
-  if (nextSeven.tm_hour >= 7) {
-    ++nextSeven.tm_mday;
+  struct tm nextEight;
+  localtime_r(&now, &nextEight);
+  if (nextEight.tm_hour >= app::ACTIVE_START_HOUR) {
+    ++nextEight.tm_mday;
   }
-  nextSeven.tm_hour = 7;
-  nextSeven.tm_min = 0;
-  nextSeven.tm_sec = 0;
-  nextSeven.tm_isdst = -1;
-  const time_t target = mktime(&nextSeven);
+  nextEight.tm_hour = app::ACTIVE_START_HOUR;
+  nextEight.tm_min = 0;
+  nextEight.tm_sec = 0;
+  nextEight.tm_isdst = -1;
+  const time_t target = mktime(&nextEight);
   return target > now ? static_cast<uint64_t>(target - now) : 60 * 60;
 }
 

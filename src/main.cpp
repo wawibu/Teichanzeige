@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <SPI.h>
 #include <WiFi.h>
+#include <driver/gpio.h>
 #include <esp_sleep.h>
 #include <time.h>
 
@@ -76,12 +77,26 @@ void sleepFor(uint64_t sleepSeconds) {
   power::enterDeepSleep(sleepSeconds);
 }
 
-void runDeepSleepMode() {
-  setupRtcTime();
-  pinMode(app::EPD_POWER_PIN, OUTPUT);
-  digitalWrite(app::EPD_POWER_PIN, HIGH);
+// Ordnet den ESP-IDF-Wakeupgrund dem für den Refresh protokollierten Typ zu.
+// Aufruf: einmal in runDeepSleepMode; Rückgabe: klassifizierte Wakeup-Ursache.
+display::WakeupCause displayWakeupCause(esp_sleep_source_t source) {
+  if (source == ESP_SLEEP_WAKEUP_TIMER) {
+    return display::WakeupCause::Timer;
+  }
+  if (source == ESP_SLEEP_WAKEUP_EXT0) {
+    return display::WakeupCause::MenuButton;
+  }
+  return source == ESP_SLEEP_WAKEUP_UNDEFINED
+             ? display::WakeupCause::ColdStart
+             : display::WakeupCause::Other;
+}
 
-  const bool menuWake = power::wakeSource() == ESP_SLEEP_WAKEUP_EXT0;
+void runDeepSleepMode() {
+  const esp_sleep_source_t source = power::wakeSource();
+  const display::WakeupCause wakeupCause = displayWakeupCause(source);
+  setupRtcTime();
+
+  const bool menuWake = source == ESP_SLEEP_WAKEUP_EXT0;
   const uint32_t otaStartedAt = millis();
   const bool wifiConnected = network::connectWifi();
   struct tm localTime = {};
@@ -93,23 +108,32 @@ void runDeepSleepMode() {
 
   if (menuWake) {
     network::startOta();
+    if (wifiConnected) {
+      network::receiveTemperatures(temperatures);
+    }
     display::render(temperatures, rtcLastUpdate ? &rtcLocalTime : nullptr,
-                    display::readBatteryPercent(), true);
+                    display::readBatteryPercent(), true, wakeupCause);
 
     while (static_cast<uint32_t>(millis() - otaStartedAt) < app::OTA_WINDOW_MS) {
       network::update();
       delay(10);
     }
-    display::clearOtaMarker(temperatures,
-                            rtcLastUpdate ? &rtcLocalTime : nullptr,
-                            display::readBatteryPercent());
-    sleepFor(rtcLastUpdate ? power::secondsUntilNextHalfHour() : 30 * 60);
+    const time_t now = time(nullptr);
+    struct tm afterOtaTime = {};
+    const int afterOtaHour =
+        now > 0 && localtime_r(&now, &afterOtaTime) != nullptr
+            ? afterOtaTime.tm_hour
+            : rtcLocalTime.tm_hour;
+    sleepFor(afterOtaHour < app::ACTIVE_START_HOUR ||
+                     afterOtaHour >= app::ACTIVE_END_HOUR
+                 ? power::secondsUntilEight()
+                 : power::secondsUntilNextHalfHour());
   }
 
   const int hour = timeAvailable ? localTime.tm_hour
                                  : (rtcLastUpdate ? rtcLocalTime.tm_hour : 12);
-  if (hour < 7 || hour >= 22) {
-    sleepFor(power::secondsUntilSeven());
+  if (hour < app::ACTIVE_START_HOUR || hour >= app::ACTIVE_END_HOUR) {
+    sleepFor(power::secondsUntilEight());
   }
 
   if (wifiConnected) {
@@ -117,27 +141,8 @@ void runDeepSleepMode() {
   }
 
   display::render(temperatures, rtcLastUpdate ? &rtcLocalTime : nullptr,
-                  display::readBatteryPercent(), false);
+                  display::readBatteryPercent(), false, wakeupCause);
   sleepFor(timeAvailable ? power::secondsUntilNextHalfHour() : 30 * 60);
-}
-
-void runAlwaysOnMode() {
-  struct tm localTime = {};
-  Serial0.println("[boot] showing startup screen before network setup");
-  display::render(temperatures, nullptr, 0, false);
-
-  const bool wifiConnected = network::connectWifi();
-  const bool timeAvailable = wifiConnected &&
-                             network::synchronizeTime(localTime);
-  network::startOta();
-
-  if (wifiConnected) {
-    network::receiveTemperatures(temperatures);
-  }
-  display::render(temperatures,
-                  timeAvailable ? &localTime : nullptr,
-                  display::readBatteryPercent(),
-                  false);
 }
 
 }  // namespace
@@ -149,32 +154,18 @@ void setup() {
   Serial0.println("[boot] Teichanzeige starting");
   Serial0.flush();
 
-  // Elecrow schaltet die Displayversorgung ein, bevor Display-GPIO initialisiert wird.
+  gpio_deep_sleep_hold_dis();
+  gpio_hold_dis(static_cast<gpio_num_t>(app::EPD_POWER_PIN));
   pinMode(app::EPD_POWER_PIN, OUTPUT);
-  digitalWrite(app::EPD_POWER_PIN, HIGH);
-  delay(100);
+  digitalWrite(app::EPD_POWER_PIN, LOW);
 
   pinMode(app::BATTERY_ADC_PIN, INPUT);
   SPI.begin(app::EPD_CLK_PIN, -1, app::EPD_MOSI_PIN, app::EPD_CS_PIN);
 
-#if DEEP_SLEEP_ENABLED
   Serial0.println("[boot] deep sleep mode enabled");
   runDeepSleepMode();
-#else
-  Serial0.println("[boot] always-on mode enabled");
-  runAlwaysOnMode();
-#endif
 }
 
 void loop() {
-#if DEEP_SLEEP_ENABLED
   power::enterDeepSleep(30 * 60);
-#else
-  static uint32_t lastDotMs = 0;
-  if (millis() - lastDotMs >= 1000) {
-    lastDotMs = millis();
-    Serial0.print('.');
-  }
-  network::update();
-#endif
 }
