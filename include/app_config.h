@@ -23,6 +23,9 @@ constexpr uint8_t ACTIVE_END_HOUR = 20;
 constexpr uint32_t WIFI_TIMEOUT_MS = 10000;
 constexpr uint32_t MQTT_TIMEOUT_MS = 5000;
 constexpr uint32_t MQTT_RECEIVE_MS = 4000;
+constexpr uint32_t MQTT_RENDER_QUIET_MS = 500;
+constexpr uint32_t MQTT_RENDER_MAX_WAIT_MS = 2000;
+constexpr uint8_t FULL_REFRESH_AFTER_PARTIALS = 20;
 constexpr uint32_t OTA_WINDOW_MS = 5 * 60 * 1000;
 constexpr uint32_t RSSI_CHECK_INTERVAL_MS = 10000;
 

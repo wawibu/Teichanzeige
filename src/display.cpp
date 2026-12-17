@@ -17,6 +17,11 @@ constexpr int16_t CONTENT_WIDTH = LOGICAL_WIDTH - 2 * SIDE_MARGIN;
 constexpr int16_t MAIN_VALUE_CENTER_Y = 134;
 constexpr int16_t MAIN_VALUE_BOTTOM = 215;
 
+#if !DEEP_SLEEP_ENABLED
+bool displayReferenceValid = false;
+uint8_t partialRefreshCount = 0;
+#endif
+
 GxEPD2_BW<PanelDriver, PanelDriver::HEIGHT> panel(
     PanelDriver(app::EPD_CS_PIN,
                 app::EPD_DC_PIN,
@@ -52,14 +57,18 @@ void drawMissingValue(int16_t centerX,
 
 // Schaltet Panelversorgung ein und initialisiert den UC8276C ohne sichtbare Ausgabe.
 // Aufruf: nachdem das vollständige Bild im RAM liegt; Rückgabe: keine.
-void powerOnDisplay() {
+void powerOnDisplay(bool initial, bool partialRefresh) {
   pinMode(app::EPD_POWER_PIN, OUTPUT);
   digitalWrite(app::EPD_POWER_PIN, HIGH);
   delay(100);
 
-  panel.init(0);
+  panel.init(0, initial);
   panel.setRotation(1);
-  panel.setFullWindow();
+  if (partialRefresh) {
+    panel.setPartialWindow(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  } else {
+    panel.setFullWindow();
+  }
 }
 
 // Bereitet den RAM-Framebuffer und die Schrift vor, ohne das Panel einzuschalten.
@@ -302,7 +311,7 @@ void formatRefreshTimestamp(const struct tm* localTime,
 
 namespace display {
 
-// Rendert den RAM-Puffer und führt genau einen sichtbaren Full Refresh aus.
+// Rendert den RAM-Puffer und führt einen Full- oder Partial-Refresh aus.
 // Aufruf: nach Netzwerk- und Zeitaktualisierung.
 // Rückgabe: keine.
 void render(const app::TemperatureData& temperatures,
@@ -310,6 +319,15 @@ void render(const app::TemperatureData& temperatures,
             int batteryPercent,
             bool otaActive,
             WakeupCause wakeupCause) {
+  bool partialRefresh = false;
+  bool periodicFullRefresh = false;
+#if !DEEP_SLEEP_ENABLED
+  periodicFullRefresh =
+      displayReferenceValid &&
+      partialRefreshCount >= app::FULL_REFRESH_AFTER_PARTIALS;
+  partialRefresh = displayReferenceValid && !periodicFullRefresh;
+#endif
+
   prepareCanvas();
   panel.firstPage();
 
@@ -318,13 +336,21 @@ void render(const app::TemperatureData& temperatures,
   drawPageContents(temperatures, timestampText, batteryPercent, otaActive);
 
   const uint32_t refreshStartedAt = millis();
-  powerOnDisplay();
+  powerOnDisplay(!partialRefresh, partialRefresh);
   while (panel.nextPage()) {
     drawPageContents(temperatures, timestampText, batteryPercent, otaActive);
   }
 
+#if DEEP_SLEEP_ENABLED
   panel.hibernate();
   digitalWrite(app::EPD_POWER_PIN, LOW);
+#else
+  panel.powerOff();
+  displayReferenceValid = true;
+  partialRefreshCount = partialRefresh
+                            ? partialRefreshCount + 1
+                            : 0;
+#endif
 
   const char* wakeupName = "OTHER";
   const char* refreshReason = "controller reference unavailable";
@@ -344,8 +370,14 @@ void render(const app::TemperatureData& temperatures,
     case WakeupCause::Other:
       break;
   }
-  Serial0.printf("[display] wake=%s mode=FULL reason=%s duration_ms=%lu\n",
+  if (partialRefresh) {
+    refreshReason = "controller reference retained; partial waveform";
+  } else if (periodicFullRefresh) {
+    refreshReason = "periodic full refresh after partial updates";
+  }
+  Serial0.printf("[display] wake=%s mode=%s reason=%s duration_ms=%lu\n",
                  wakeupName,
+                 partialRefresh ? "PARTIAL" : "FULL",
                  refreshReason,
                  static_cast<unsigned long>(millis() - refreshStartedAt));
 }

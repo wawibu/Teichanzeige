@@ -202,12 +202,33 @@ void loop() {
 #if DEEP_SLEEP_ENABLED
   power::enterDeepSleep(30 * 60);
 #else
+  static bool displayUpdatePending = false;
+  static uint32_t firstMqttChangeAt = 0;
+  static uint32_t lastMqttChangeAt = 0;
+
   static uint32_t lastDotMs = 0;
   if (millis() - lastDotMs >= 1000) {
     lastDotMs = millis();
     Serial0.print('.');
   }
   if (network::update()) {
+    const uint32_t changedAt = millis();
+    if (!displayUpdatePending) {
+      firstMqttChangeAt = changedAt;
+    }
+    lastMqttChangeAt = changedAt;
+    displayUpdatePending = true;
+  }
+
+  const uint32_t nowMs = millis();
+  const bool mqttBurstQuiet =
+      static_cast<uint32_t>(nowMs - lastMqttChangeAt) >=
+      app::MQTT_RENDER_QUIET_MS;
+  const bool mqttBurstTimedOut =
+      static_cast<uint32_t>(nowMs - firstMqttChangeAt) >=
+      app::MQTT_RENDER_MAX_WAIT_MS;
+  if (displayUpdatePending && (mqttBurstQuiet || mqttBurstTimedOut)) {
+    displayUpdatePending = false;
     const time_t now = time(nullptr);
     if (now > 0) {
       rtcLastUpdate = now;
