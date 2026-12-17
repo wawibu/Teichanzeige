@@ -18,6 +18,7 @@ uint32_t lastRssiCheckMs = 0;
 uint32_t lowRssiCount = 0;
 bool otaStarted = false;
 uint32_t lastMqttReconnectMs = 0;
+bool mqttTemperatureChanged = false;
 
 bool parseTemperature(const uint8_t* payload, unsigned int length, float& value) {
   if (length == 0 || length >= 32) {
@@ -78,18 +79,21 @@ void mqttCallback(char* topic, uint8_t* payload, unsigned int length) {
     if (parseTemperature(payload, length, value)) {
       mqttTemperatures->current = value;
       mqttTemperatures->hasCurrent = true;
+      mqttTemperatureChanged = true;
     }
   } else if (strcmp(topic, app::TOPIC_MIN_24H) == 0) {
     float value = 0.0f;
     if (parseTemperature(payload, length, value)) {
       mqttTemperatures->minimum24h = value;
       mqttTemperatures->hasMinimum24h = true;
+      mqttTemperatureChanged = true;
     }
   } else if (strcmp(topic, app::TOPIC_MAX_24H) == 0) {
     float value = 0.0f;
     if (parseTemperature(payload, length, value)) {
       mqttTemperatures->maximum24h = value;
       mqttTemperatures->hasMaximum24h = true;
+      mqttTemperatureChanged = true;
     }
   } else if (strcmp(topic, app::TOPIC_MIN_YEAR) == 0) {
     parseYearValues(payload, length, mqttTemperatures->minimumYear);
@@ -124,6 +128,8 @@ bool connectWifi() {
   }
   if (WiFi.status() == WL_CONNECTED) {
     Serial0.printf("[wifi] connected, RSSI %d dBm\n", WiFi.RSSI());
+    Serial0.printf("[wifi] IP-Address: %s\n",
+                      WiFi.localIP().toString().c_str());
     return true;
   }
 
@@ -151,6 +157,7 @@ bool synchronizeTime(struct tm& localTime) {
 }
 
 bool receiveTemperatures(app::TemperatureData& temperatures) {
+  mqttTemperatureChanged = false;
   mqttTemperatures = &temperatures;
   temperatures = app::TemperatureData{};
   if (WiFi.status() != WL_CONNECTED ||
@@ -197,6 +204,7 @@ bool receiveTemperatures(app::TemperatureData& temperatures) {
   const bool received = temperatures.hasCurrent &&
                         temperatures.hasMinimum24h &&
                         temperatures.hasMaximum24h;
+  mqttTemperatureChanged = false;
   Serial0.printf("[mqtt] required values %s\n", received ? "received" : "incomplete");
   return received;
 }
@@ -210,7 +218,8 @@ void startOta() {
   otaStarted = true;
 }
 
-void update() {
+bool update() {
+  mqttTemperatureChanged = false;
   if (otaStarted) {
     ArduinoOTA.handle();
   }
@@ -244,7 +253,9 @@ void update() {
       lastRssiCheckMs = millis();
       connectWifi();
     }
-    return;
+    const bool temperaturesChanged = mqttTemperatureChanged;
+    mqttTemperatureChanged = false;
+    return temperaturesChanged;
   }
 
   if (millis() - lastRssiCheckMs >= app::RSSI_CHECK_INTERVAL_MS) {
@@ -260,6 +271,9 @@ void update() {
       lowRssiCount = 0;
     }
   }
+  const bool temperaturesChanged = mqttTemperatureChanged;
+  mqttTemperatureChanged = false;
+  return temperaturesChanged;
 }
 
 int rssi() {

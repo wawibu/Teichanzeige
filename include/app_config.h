@@ -11,7 +11,8 @@ constexpr uint8_t EPD_CS_PIN = 45;
 constexpr uint8_t EPD_DC_PIN = 46;
 constexpr uint8_t EPD_RST_PIN = 47;
 constexpr uint8_t EPD_BUSY_PIN = 48;
-constexpr uint8_t BATTERY_ADC_PIN = 3;
+constexpr uint8_t BATTERY_SDA_PIN = 8;
+constexpr uint8_t BATTERY_SCL_PIN = 14;
 constexpr uint8_t MENU_WAKE_PIN = 2;
 
 constexpr uint16_t DISPLAY_WIDTH = 400;

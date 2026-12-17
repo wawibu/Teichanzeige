@@ -6,6 +6,7 @@
 #include <time.h>
 
 #include "app_config.h"
+#include "battery.h"
 #include "display.h"
 #include "network.h"
 #include "power.h"
@@ -69,6 +70,7 @@ void setupRtcTime() {
   }
 }
 
+#if DEEP_SLEEP_ENABLED
 void sleepFor(uint64_t sleepSeconds) {
   const time_t now = time(nullptr);
   if (now > 0) {
@@ -112,7 +114,7 @@ void runDeepSleepMode() {
       network::receiveTemperatures(temperatures);
     }
     display::render(temperatures, rtcLastUpdate ? &rtcLocalTime : nullptr,
-                    display::readBatteryPercent(), true, wakeupCause);
+                    battery::readPercent(), true, wakeupCause);
 
     while (static_cast<uint32_t>(millis() - otaStartedAt) < app::OTA_WINDOW_MS) {
       network::update();
@@ -141,9 +143,35 @@ void runDeepSleepMode() {
   }
 
   display::render(temperatures, rtcLastUpdate ? &rtcLocalTime : nullptr,
-                  display::readBatteryPercent(), false, wakeupCause);
+                  battery::readPercent(), false, wakeupCause);
   sleepFor(timeAvailable ? power::secondsUntilNextHalfHour() : 30 * 60);
 }
+#else
+// Startet WLAN, NTP, MQTT und OTA einmal und rendert danach die Anzeige.
+// Aufruf: beim Booten ohne Deep Sleep; Rückgabe: keine.
+void runAlwaysOnMode() {
+  setupRtcTime();
+  struct tm localTime = {};
+  const bool wifiConnected = network::connectWifi();
+  const bool timeAvailable = wifiConnected &&
+                             network::synchronizeTime(localTime);
+  if (timeAvailable) {
+    rtcLastUpdate = time(nullptr);
+    localtime_r(&rtcLastUpdate, &rtcLocalTime);
+  }
+
+  network::startOta();
+  if (wifiConnected) {
+    network::receiveTemperatures(temperatures);
+  }
+
+  display::render(temperatures,
+                  rtcLastUpdate ? &rtcLocalTime : nullptr,
+                  battery::readPercent(),
+                  false,
+                  display::WakeupCause::ColdStart);
+}
+#endif
 
 }  // namespace
 
@@ -159,13 +187,38 @@ void setup() {
   pinMode(app::EPD_POWER_PIN, OUTPUT);
   digitalWrite(app::EPD_POWER_PIN, LOW);
 
-  pinMode(app::BATTERY_ADC_PIN, INPUT);
   SPI.begin(app::EPD_CLK_PIN, -1, app::EPD_MOSI_PIN, app::EPD_CS_PIN);
 
+#if DEEP_SLEEP_ENABLED
   Serial0.println("[boot] deep sleep mode enabled");
   runDeepSleepMode();
+#else
+  Serial0.println("[boot] always-on mode enabled");
+  runAlwaysOnMode();
+#endif
 }
 
 void loop() {
+#if DEEP_SLEEP_ENABLED
   power::enterDeepSleep(30 * 60);
+#else
+  static uint32_t lastDotMs = 0;
+  if (millis() - lastDotMs >= 1000) {
+    lastDotMs = millis();
+    Serial0.print('.');
+  }
+  if (network::update()) {
+    const time_t now = time(nullptr);
+    if (now > 0) {
+      rtcLastUpdate = now;
+      localtime_r(&rtcLastUpdate, &rtcLocalTime);
+    }
+    display::render(temperatures,
+                    rtcLastUpdate ? &rtcLocalTime : nullptr,
+                    battery::readPercent(),
+                    false,
+                    display::WakeupCause::Other);
+  }
+  delay(10);
+#endif
 }

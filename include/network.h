@@ -22,8 +22,8 @@ bool receiveTemperatures(app::TemperatureData& temperatures);
 
 // Fuehrt regelmaessige MQTT-, OTA- und WLAN-Pruefungen aus.
 // Aufruf: wiederholt aus loop im nicht-deep-sleep-Modus.
-// Rueckgabe: keine.
-void update();
+// Rueckgabe: true, wenn neue gueltige sichtbare Temperaturdaten empfangen wurden.
+bool update();
 
 // Startet ArduinoOTA mit dem konfigurierten OTA-Passwort.
 // Aufruf: nach dem Start und beim Menutasten-Wakeup.

@@ -188,19 +188,19 @@ void drawColumnTemperature(bool available,
   centerText(text, centerX, baseline);
 }
 
-// Zeichnet Batteriesymbol und Prozentwert; negative Prozentwerte bedeuten unbekannt.
+// Zeichnet Batteriesymbol und Ladezustand; bei Messfehler wird „Akku“ invertiert.
 // Aufruf: aus drawPageContents; Rückgabe: keine.
 void drawBattery(int batteryPercent) {
   fonts.setFont(u8g2_font_helvB12_tf);
   char label[24];
   if (batteryPercent < 0) {
-    snprintf(label, sizeof(label), "Akku ");
+    snprintf(label, sizeof(label), "Akku");
   } else {
     snprintf(label, sizeof(label), "Akku %d %%", batteryPercent);
   }
 
-  const int16_t labelWidth =
-      fonts.getUTF8Width(label) + (batteryPercent < 0 ? 10 : 0);
+  const int16_t textWidth = fonts.getUTF8Width(label);
+  const int16_t labelWidth = textWidth + (batteryPercent < 0 ? 8 : 0);
   constexpr int16_t ICON_WIDTH = 25;
   constexpr int16_t ICON_GAP = 7;
   const int16_t groupWidth = ICON_WIDTH + ICON_GAP + labelWidth;
@@ -217,18 +217,21 @@ void drawBattery(int batteryPercent) {
   }
 
   const int16_t labelX = groupX + ICON_WIDTH + ICON_GAP;
-  fonts.drawUTF8(labelX, 369, label);
   if (batteryPercent < 0) {
-    const int16_t dashX = labelX + fonts.getUTF8Width(label) + 1;
-    panel.fillRect(dashX, 363, 8, 2, GxEPD_BLACK);
+    panel.fillRect(labelX, 355, labelWidth, 17, GxEPD_BLACK);
+    fonts.setForegroundColor(GxEPD_WHITE);
+    fonts.drawUTF8(labelX + 4, 369, label);
+    fonts.setForegroundColor(GxEPD_BLACK);
+  } else {
+    fonts.drawUTF8(labelX, 369, label);
   }
 }
 
 // Erzeugt den lokalen Zeitstempel dieses Display-Refreshs.
 // Aufruf: einmal vor dem Seitenrendern; schreibt das Ergebnis in den Ausgabepuffer.
 void formatRefreshTimestamp(const struct tm* localTime,
-                           char* text,
-                           size_t textSize);
+                            char* text,
+                            size_t textSize);
 
 // Zeichnet alle Felder in den RAM-Framebuffer; das Panel bleibt dabei aus.
 // Aufruf: vor panel.nextPage(); Rueckgabe: keine.
@@ -298,29 +301,6 @@ void formatRefreshTimestamp(const struct tm* localTime,
 }  // namespace
 
 namespace display {
-
-// Liefert den Akkuanteil aus dem Batterieteiler ADC3.
-// Aufruf: vor dem Rendern des Displayinhalts.
-// Rückgabe: 0 bis 100 Prozent oder -1, wenn kein ADC-Signal erkannt wird.
-int readBatteryPercent() {
-  analogReadResolution(12);
-  analogSetPinAttenuation(app::BATTERY_ADC_PIN, ADC_11db);
-  uint32_t totalMillivolts = 0;
-  for (uint8_t sample = 0; sample < 8; ++sample) {
-    totalMillivolts += analogReadMilliVolts(app::BATTERY_ADC_PIN);
-    delay(5);
-  }
-  if (totalMillivolts == 0) {
-    return -1;
-  }
-
-  const float adcVoltage =
-      static_cast<float>(totalMillivolts) / 8.0f / 1000.0f;
-  const float batteryVoltage = adcVoltage * 2.0f;
-  const int percent = static_cast<int>(
-      (batteryVoltage - 3.3f) * 100.0f / 0.9f + 0.5f);
-  return constrain(percent, 0, 100);
-}
 
 // Rendert den RAM-Puffer und führt genau einen sichtbaren Full Refresh aus.
 // Aufruf: nach Netzwerk- und Zeitaktualisierung.

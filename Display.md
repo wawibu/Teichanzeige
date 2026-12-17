@@ -26,14 +26,14 @@ Die Pixelbereiche sind Startwerte. Der Koordinatenursprung liegt oben links. Ver
 | Aktuelle Temperatur | `8,4 °C` | Eine Nachkommastelle mit Dezimalkomma. Die Einheit separat zeichnen, um den Zahlenwert möglichst groß darzustellen. |
 | Minimum | `7,1 °C` | Niedrigster verfügbarer Messwert im rollierenden 24-Stunden-Fenster |
 | Maximum | `9,2 °C` | Höchster verfügbarer Messwert im selben Zeitraum |
-| Akku | `Akku 78 %` | Ladezustand des Displays als ganze Prozentzahl. Füllstand des Symbols an denselben Wert koppeln. |
+| Akku | `Akku 78 %` | Ladezustand vom MAX17048 als gerundete ganze Prozentzahl. Füllstand des Symbols an denselben Wert koppeln. |
 | Aktualisierung | `Stand 14.12.2026 · 16:30` | Lokales Datum und Uhrzeit der Displayaktualisierung im Format `TT.MM.JJJJ · HH:MM`, Zeitzone Europe/Berlin |
 
-Die Beispielwerte dienen der Vorschau. Beziehe die tatsächlichen Temperaturen aus den vorhandenen MQTT-Daten beziehungsweise dem bereits vorhandenen Datenmodell. Verwende verfügbare Min-/Max-Werte aus dem Projekt. Falls ein Wert fehlt, zeige im jeweiligen Feld `–` an. Bei unbekanntem Ladestand zeige `Akku –` ohne Füllstand. Der Zeitstempel im angezeigten Bild gehört zum Display-Refresh. Der Eingang einer MQTT-Nachricht allein ändert ihn nicht.
+Die Beispielwerte dienen der Vorschau. Beziehe die tatsächlichen Temperaturen aus den vorhandenen MQTT-Daten beziehungsweise dem bereits vorhandenen Datenmodell. Verwende verfügbare Min-/Max-Werte aus dem Projekt. Falls ein Wert fehlt, zeige im jeweiligen Feld `–` an. Der MAX17048 wird mit SDA an GPIO 8 und SCL an GPIO 14 gelesen; der I2C-Zugriff hat ein begrenztes Timeout. Bei fehlendem Sensor oder ungültigem Ladezustand bleibt das Batteriesymbol ungefüllt und das Wort **Akku** wird invertiert (weiße Schrift auf schwarzem Grund) angezeigt. Der Zeitstempel im angezeigten Bild gehört zum Display-Refresh. Der Eingang einer MQTT-Nachricht allein ändert ihn nicht.
 
 ## Akkubetrieb und Refresh-Verhalten
 
-- Deep Sleep ist für den ESP32 standardmäßig aktiviert. Das aktive Fenster ist 08:00 bis 20:00 Uhr; außerhalb davon schläft er bis 08:00 Uhr, tagsüber bis zum nächsten 30-Minuten-Zeitpunkt.
+- Der Betriebsmodus wird über `DEEP_SLEEP_ENABLED` in `platformio.ini` gewählt. Bei `1` ist Deep Sleep aktiv: Das Zeitfenster ist 08:00 bis 20:00 Uhr; außerhalb davon schläft der ESP32 bis 08:00 Uhr, tagsüber bis zum nächsten 30-Minuten-Zeitpunkt. Bei `0` bleibt der ESP32 aktiv und bedient WLAN/MQTT/OTA fortlaufend.
 - Der Renderpfad zeichnet das vollständige fertige Bild zuerst in den GxEPD2-RAM-Framebuffer. `fillScreen()` leert nur diesen RAM-Puffer und erzeugt kein sichtbares Weißbild. Anschließend erfolgt genau ein sichtbarer Hardware-Refresh; die Rückkehr aus `nextPage()` wartet auf das Ende des Refreshs.
 - Der verwendete GxEPD2-Treiber `GxEPD2_420_SE0420NQ04` schaltet beim `hibernate()` die Panel-Hochspannung ab und sendet danach den UC8276C-Deep-Sleep-Befehl. Vor dem ESP32-Schlaf wird zusätzlich GPIO 7 auf LOW gesetzt. Beim Timer-Aufwachen werden Controller-RAM und Refresh-Referenz daher nicht als gültig vorausgesetzt; GxEPD2 initialisiert den nächsten Zyklus als initialen Refresh. Kaltstart und Timer-Aufwachen verwenden deshalb je einen FULL-Refresh direkt mit dem fertigen Bild, keine sichtbaren Clear-/Weißbilder und keinen zweiten Refresh.
 - Pro Hardware-Refresh wird genau eine serielle Zeile mit Aufweckursache, Modus, Begründung und Dauer ausgegeben. Die Zeit umfasst Panelinitialisierung, Refresh-Wartezeit und Hibernation.
