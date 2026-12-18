@@ -2,7 +2,8 @@
 
 ## Auftrag an GitHub Copilot
 
-Setze das folgende Hochkant-Layout für die Teichtemperaturanzeige im bestehenden Projekt um. Prüfe zuerst die vorhandene Displayinitialisierung, die Rendering-Funktionen und die Datenquellen. Verwende den vorhandenen Treiber für die Hardware-Revision V1.2 und stelle die Ausrichtung über die vorhandene Displaybibliothek ein. Das Layout verwendet nach der Drehung **300 × 400 logische Pixel** in Schwarz-Weiß.
+Setze das folgende Hochkant-Layout für die Teichtemperaturanzeige im bestehenden Projekt um. Prüfe zuerst die vorhandene Displayinitialisierung, die Rendering-Funktionen und die Datenquellen. Verwende den vorhandenen Treiber für die Hardware-Revision V1.2 und stelle die Ausrichtung über die vorhandene Displaybibliothek ein. Das Panel wird gegenüber der bisherigen Ausrichtung um 180° gedreht. Das Layout
+verwendet weiterhin **300 × 400 logische Pixel** in Schwarz-Weiß.
 
 ## Layout von oben nach unten
 

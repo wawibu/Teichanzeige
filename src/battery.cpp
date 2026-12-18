@@ -85,14 +85,16 @@ int readPercent() {
   if (!std::isfinite(cellVoltage) || !std::isfinite(stateOfCharge) ||
       cellVoltage < MIN_VALID_CELL_VOLTAGE ||
       cellVoltage > MAX_VALID_CELL_VOLTAGE ||
-      stateOfCharge < 0.0f || stateOfCharge > 100.0f) {
+      stateOfCharge < 0.0f) {
     Serial0.printf("[battery] invalid reading: cell=%.3fV raw_soc=0x%04X (%.2f%%)\n",
                    cellVoltage, rawStateOfCharge, stateOfCharge);
     return -1;
   }
 
-  const int roundedPercent = static_cast<int>(std::lround(stateOfCharge));
-  Serial0.printf("[battery] cell=%.3fV raw_soc=0x%04X charge=%.2f%% (%d%%)\n",
+  const float displayedStateOfCharge = fminf(stateOfCharge, 100.0f);
+  const int roundedPercent =
+      static_cast<int>(std::lround(displayedStateOfCharge));
+  Serial0.printf("[battery] cell=%.3fV raw_soc=0x%04X charge=%.2f%% (%d%% displayed)\n",
                  cellVoltage,
                  rawStateOfCharge,
                  stateOfCharge,
