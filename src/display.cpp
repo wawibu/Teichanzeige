@@ -5,13 +5,13 @@
 #include <cstdio>
 #include <cstring>
 
-#include "generated_fonts/EYInterstateBold13.h"
-#include "generated_fonts/EYInterstateBold40.h"
-#include "generated_fonts/EYInterstateBold46.h"
-#include "generated_fonts/EYInterstateBold51.h"
-#include "generated_fonts/EYInterstateBold7.h"
-#include "generated_fonts/EYInterstateBold9.h"
-#include "generated_fonts/EYInterstateRegular5.h"
+#include "generated_fonts/DisplayFontBold13.h"
+#include "generated_fonts/DisplayFontBold40.h"
+#include "generated_fonts/DisplayFontBold46.h"
+#include "generated_fonts/DisplayFontBold51.h"
+#include "generated_fonts/DisplayFontBold7.h"
+#include "generated_fonts/DisplayFontBold9.h"
+#include "generated_fonts/DisplayFontRegular5.h"
 
 namespace {
 
@@ -157,9 +157,9 @@ void drawCurrentTemperature(const app::TemperatureData& temperatures) {
   useDecimalComma(number);
 
   const GFXfont* const candidates[] = {
-      &EYInterstate_Bold51pt7b,
-      &EYInterstate_Bold46pt7b,
-      &EYInterstate_Bold40pt7b,
+      &DisplayFont_Bold51pt7b,
+      &DisplayFont_Bold46pt7b,
+      &DisplayFont_Bold40pt7b,
   };
   const GFXfont* selectedFont = candidates[2];
   int16_t numberHeight = 0;
@@ -174,7 +174,7 @@ void drawCurrentTemperature(const app::TemperatureData& temperatures) {
                         &width, &height);
     const int16_t totalWidth =
         static_cast<int16_t>(width) + 5 + 8 + 3 +
-        textWidth(&EYInterstate_Bold9pt7b, "C");
+        textWidth(&DisplayFont_Bold9pt7b, "C");
     selectedFont = candidate;
     numberHeight = static_cast<int16_t>(height);
     selectedBoundsY = candidateBoundsY;
@@ -187,7 +187,7 @@ void drawCurrentTemperature(const app::TemperatureData& temperatures) {
   const int16_t baseline =
       MAIN_VALUE_TOP + (availableHeight - numberHeight) / 2 -
       selectedBoundsY;
-  drawTemperatureWithUnit(number, selectedFont, &EYInterstate_Bold9pt7b,
+  drawTemperatureWithUnit(number, selectedFont, &DisplayFont_Bold9pt7b,
                           LOGICAL_WIDTH / 2, baseline, true);
 }
 
@@ -204,15 +204,15 @@ void drawColumnTemperature(bool available,
   snprintf(text, sizeof(text), "%.1f", value);
   useDecimalComma(text);
 
-  drawTemperatureWithUnit(text, &EYInterstate_Bold13pt7b,
-                          &EYInterstate_Bold13pt7b,
+  drawTemperatureWithUnit(text, &DisplayFont_Bold13pt7b,
+                          &DisplayFont_Bold13pt7b,
                           centerX, baseline, false);
 }
 
 // Zeichnet Batteriesymbol und Ladezustand; bei Messfehler wird „Akku“ invertiert.
 // Aufruf: aus drawPageContents; Rückgabe: keine.
 void drawBattery(int batteryPercent) {
-  const GFXfont* const font = &EYInterstate_Bold7pt7b;
+  const GFXfont* const font = &DisplayFont_Bold7pt7b;
   char label[24];
   if (batteryPercent < 0) {
     snprintf(label, sizeof(label), "Akku");
@@ -254,7 +254,7 @@ void formatRefreshTimestamp(const struct tm* localTime,
                             size_t timeTextSize);
 
 void drawRefreshTimestamp(const char* dateText, const char* timeText) {
-  const GFXfont* const font = &EYInterstate_Regular5pt7b;
+  const GFXfont* const font = &DisplayFont_Regular5pt7b;
   const int16_t dateWidth = textWidth(font, dateText);
   const int16_t timeWidth = textWidth(font, timeText);
   constexpr int16_t DOT_DIAMETER = 3;
@@ -279,22 +279,22 @@ void drawPageContents(const app::TemperatureData& temperatures,
                       bool otaActive) {
   panel.fillScreen(GxEPD_WHITE);
 
-  centerText(&EYInterstate_Bold13pt7b, "Teichtemperatur",
+  centerText(&DisplayFont_Bold13pt7b, "Teichtemperatur",
              LOGICAL_WIDTH / 2, 38);
   if (otaActive) {
     panel.fillRect(LOGICAL_WIDTH - SIDE_MARGIN - 30, 12, 30, 18,
                    GxEPD_BLACK);
-    centerText(&EYInterstate_Bold7pt7b, "OTA",
+    centerText(&DisplayFont_Bold7pt7b, "OTA",
                LOGICAL_WIDTH - SIDE_MARGIN - 15, 26);
   }
 
   drawCurrentTemperature(temperatures);
   panel.drawFastHLine(SIDE_MARGIN, 222, CONTENT_WIDTH, GxEPD_BLACK);
 
-  centerText(&EYInterstate_Bold13pt7b, "Letzte 24 h",
+  centerText(&DisplayFont_Bold13pt7b, "Letzte 24 h",
              LOGICAL_WIDTH / 2, 250);
-  centerText(&EYInterstate_Bold7pt7b, "Min", LOGICAL_WIDTH / 4, 280);
-  centerText(&EYInterstate_Bold7pt7b, "Max", LOGICAL_WIDTH * 3 / 4, 280);
+  centerText(&DisplayFont_Bold7pt7b, "Min", LOGICAL_WIDTH / 4, 280);
+  centerText(&DisplayFont_Bold7pt7b, "Max", LOGICAL_WIDTH * 3 / 4, 280);
   panel.drawFastVLine(LOGICAL_WIDTH / 2, 262, 73, GxEPD_BLACK);
   drawColumnTemperature(temperatures.hasMinimum24h,
                         temperatures.minimum24h,

@@ -1,4 +1,4 @@
-const uint8_t EYInterstate_Bold51pt7bBitmaps[] PROGMEM = {
+const uint8_t DisplayFont_Bold51pt7bBitmaps[] PROGMEM = {
   0x00, 0x3F, 0xFF, 0x1F, 0xFF, 0x8F, 0xFF, 0xC7, 0xFF, 0xE3, 0xFF, 0xF1,
   0xFF, 0xF8, 0xFF, 0xFC, 0x7F, 0xFE, 0x3F, 0xFF, 0x1F, 0xFF, 0x8F, 0xFF,
   0xC7, 0xFF, 0xE3, 0xFF, 0xF1, 0xFF, 0xF8, 0xFF, 0xFC, 0x7F, 0xFE, 0x3F,
@@ -2987,7 +2987,7 @@ const uint8_t EYInterstate_Bold51pt7bBitmaps[] PROGMEM = {
   0x80, 0x0F, 0x80, 0x00, 0x7F, 0xFF, 0x00, 0x03, 0x80, 0x00, 0x3F, 0xFC,
   0x00, 0x00, 0x00, 0x00, 0x07, 0xF0, 0x00 };
 
-const GFXglyph EYInterstate_Bold51pt7bGlyphs[] PROGMEM = {
+const GFXglyph DisplayFont_Bold51pt7bGlyphs[] PROGMEM = {
   {     0,   1,   1,  29,    0,    0 },   // 0x20 ' '
   {     1,  17,  71,  34,    8,  -69 },   // 0x21 '!'
   {   152,  42,  33,  53,    6,  -69 },   // 0x22 '"'
@@ -3084,9 +3084,9 @@ const GFXglyph EYInterstate_Bold51pt7bGlyphs[] PROGMEM = {
   { 35370,  34,  82,  46,    6,  -70 },   // 0x7D '}'
   { 35719,  48,  20,  56,    4,  -46 } }; // 0x7E '~'
 
-const GFXfont EYInterstate_Bold51pt7b PROGMEM = {
-  (uint8_t  *)EYInterstate_Bold51pt7bBitmaps,
-  (GFXglyph *)EYInterstate_Bold51pt7bGlyphs,
+const GFXfont DisplayFont_Bold51pt7b PROGMEM = {
+  (uint8_t  *)DisplayFont_Bold51pt7bBitmaps,
+  (GFXglyph *)DisplayFont_Bold51pt7bGlyphs,
   0x20, 0x7E, 120 };
 
 // Approx. 36511 bytes
